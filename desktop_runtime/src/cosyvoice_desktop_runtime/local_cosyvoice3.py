@@ -1,5 +1,6 @@
 import os
 import time
+from io import StringIO
 from typing import Dict, Iterable, List
 
 from hyperpyyaml import load_hyperpyyaml
@@ -11,6 +12,45 @@ from cosyvoice.utils.class_utils import get_model_type
 from cosyvoice.utils.file_utils import logging
 
 
+MINIMAL_YAML_KEYS = {
+    'sample_rate',
+    'llm_input_size',
+    'llm_output_size',
+    'spk_embed_dim',
+    'qwen_pretrain_path',
+    'token_frame_rate',
+    'token_mel_ratio',
+    'chunk_size',
+    'num_decoding_left_chunks',
+    'llm',
+    'flow',
+    'hift',
+    'get_tokenizer',
+    'allowed_special',
+    'feat_extractor',
+}
+
+
+def _load_minimal_yaml_text(hyper_yaml_path: str) -> str:
+    selected_lines: List[str] = []
+    current_key = None
+    keep_block = False
+
+    with open(hyper_yaml_path, 'r') as handle:
+        for line in handle:
+            stripped = line.lstrip()
+            is_top_level_key = bool(line.strip()) and not line.startswith((' ', '\t')) and not stripped.startswith('#') and ':' in line
+
+            if is_top_level_key:
+                current_key = line.split(':', 1)[0].strip()
+                keep_block = current_key in MINIMAL_YAML_KEYS
+
+            if keep_block:
+                selected_lines.append(line)
+
+    return ''.join(selected_lines)
+
+
 class LocalCosyVoice3:
     def __init__(self, model_dir: str, fp16: bool = False):
         self.model_dir = os.path.abspath(model_dir)
@@ -19,11 +59,11 @@ class LocalCosyVoice3:
         if not os.path.exists(hyper_yaml_path):
             raise ValueError(f'{hyper_yaml_path} not found')
 
-        with open(hyper_yaml_path, 'r') as handle:
-            configs = load_hyperpyyaml(
-                handle,
-                overrides={'qwen_pretrain_path': os.path.join(self.model_dir, 'CosyVoice-BlankEN')},
-            )
+        minimal_yaml_text = _load_minimal_yaml_text(hyper_yaml_path)
+        configs = load_hyperpyyaml(
+            StringIO(minimal_yaml_text),
+            overrides={'qwen_pretrain_path': os.path.join(self.model_dir, 'CosyVoice-BlankEN')},
+        )
 
         if get_model_type(configs) != CosyVoice3Model:
             raise TypeError(f'do not use {self.model_dir} for CosyVoice3 initialization')
@@ -121,4 +161,3 @@ class LocalCosyVoice3:
     ) -> Iterable[Dict]:
         model_input = self.frontend.frontend_vc(source_wav, prompt_wav, self.sample_rate)
         yield from self._run_tts(model_input, stream=stream, speed=speed)
-

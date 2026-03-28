@@ -34,7 +34,7 @@ Use the existing `cosyvoice3` conda env first:
 ```bash
 cd /Users/siyuan.li/Workspace/github/CosyVoice
 conda activate cosyvoice3
-pip install -r desktop_runtime/requirements.runtime.txt
+./desktop_runtime/install_runtime.sh
 ```
 
 Run one-shot inference:
@@ -67,3 +67,5 @@ Example request:
 - The model itself is expected to be provided separately by the user or a later model manager.
 - The worker protocol is intentionally simple and stable enough for Electron main-process integration.
 - The runtime loader does not call `modelscope` for model loading anymore, but the current `wetext` text-normalization path still performs an indirect resource bootstrap that needs a later cleanup pass.
+- `openai-whisper==20231117` needs `--no-build-isolation` during installation, so use `install_runtime.sh` instead of a bare `pip install -r`.
+- The runtime now trims `cosyvoice3.yaml` to the inference-only top-level keys before loading it, which avoids pulling in unrelated dataset/training imports such as `pyarrow`.
