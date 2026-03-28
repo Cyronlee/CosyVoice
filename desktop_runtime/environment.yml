@@ -1,0 +1,11 @@
+# Minimal conda input for the desktop runtime packaging environment.
+# After creating the env, install runtime dependencies with:
+#   ./desktop_runtime/install_runtime.sh
+name: cosyvoice-desktop-runtime
+channels:
+  - defaults
+dependencies:
+  - python=3.10.20
+  - pip
+  - setuptools
+  - wheel
