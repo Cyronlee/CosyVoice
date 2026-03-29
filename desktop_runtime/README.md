@@ -43,7 +43,7 @@
 规格目录：
 
 - `specs/README.md`：规格索引
-- `specs/001-conda-pack-pack/spec.md`：Phase 2 归档规格
+- `specs/001-conda-pack/spec.md`：Phase 2 归档规格
 - `specs/002-electron-packaging/spec.md`：Electron 打包接入规格
 
 代码目录：

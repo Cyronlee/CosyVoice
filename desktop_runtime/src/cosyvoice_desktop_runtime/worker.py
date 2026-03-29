@@ -41,15 +41,17 @@ class JsonLineWorker:
             raw_line = raw_line.strip()
             if not raw_line:
                 continue
+            request_id = None
             try:
                 request = json.loads(raw_line)
+                request_id = request.get('id')
                 response = self.handle(request)
                 print(json.dumps(response, ensure_ascii=False), flush=True)
                 if request.get('method') == 'shutdown':
                     break
             except Exception as exc:
                 response = {
-                    'id': None,
+                    'id': request_id,
                     'ok': False,
                     'error': {
                         'type': exc.__class__.__name__,
@@ -70,4 +72,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

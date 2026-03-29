@@ -115,4 +115,4 @@
 
 - `../../README.md`
 - `../../docs/plan.md`
-- `../001-conda-pack-pack/spec.md`
+- `../001-conda-pack/spec.md`

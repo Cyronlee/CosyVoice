@@ -4,7 +4,7 @@
 
 ## 当前 Specs
 
-- `001-conda-pack-pack/spec.md`
+- `001-conda-pack/spec.md`
   - 状态：已归档
   - 说明：记录 Conda-Pack 阶段的目标、交付、验证结果与未清理问题
 

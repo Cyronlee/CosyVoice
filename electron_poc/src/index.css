@@ -1,0 +1,253 @@
+:root {
+  color: #1f1a14;
+  font-family: 'Avenir Next', 'Segoe UI Variable', 'Helvetica Neue', sans-serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(circle at top left, rgba(215, 162, 76, 0.32), transparent 38%),
+    linear-gradient(180deg, #efe3d2 0%, #f7f2eb 46%, #ede4d8 100%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  padding: 0.8rem 1.2rem;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    background 160ms ease;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+button.primary,
+button:not(.ghost) {
+  background: #1f1a14;
+  color: #f7f2eb;
+}
+
+button.ghost {
+  background: rgba(31, 26, 20, 0.08);
+  color: #1f1a14;
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid rgba(31, 26, 20, 0.15);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #1f1a14;
+  padding: 0.9rem 1rem;
+}
+
+textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.shell {
+  padding: 2.5rem;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 1.5rem;
+  align-items: start;
+  margin-bottom: 1.5rem;
+}
+
+.hero h1 {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-size: clamp(2.6rem, 4vw, 4rem);
+  line-height: 0.98;
+  margin: 0 0 0.75rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: #8f5b22;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.lead {
+  margin: 0;
+  max-width: 46rem;
+  color: rgba(31, 26, 20, 0.82);
+}
+
+.hero-card,
+.panel {
+  border: 1px solid rgba(31, 26, 20, 0.1);
+  border-radius: 28px;
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 22px 48px rgba(76, 49, 15, 0.09);
+}
+
+.hero-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.metric {
+  border-radius: 20px;
+  background: rgba(31, 26, 20, 0.04);
+  padding: 1rem;
+}
+
+.metric span {
+  display: block;
+  color: rgba(31, 26, 20, 0.62);
+  font-size: 0.85rem;
+}
+
+.metric strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-top: 0.3rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+}
+
+.panel {
+  padding: 1.4rem;
+}
+
+.panel-form {
+  grid-row: span 2;
+}
+
+.panel-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel-head h2 {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.field {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.field span {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+
+.field-row {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.field-row button:first-of-type:last-of-type {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.state-grid {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.state-item {
+  border-radius: 20px;
+  background: rgba(31, 26, 20, 0.04);
+  padding: 0.9rem 1rem;
+}
+
+.state-item dt {
+  color: rgba(31, 26, 20, 0.6);
+  font-size: 0.82rem;
+  margin-bottom: 0.2rem;
+}
+
+.state-item dd {
+  font-family: 'SF Mono', 'Monaco', 'Cascadia Mono', monospace;
+  font-size: 0.86rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.output {
+  border-radius: 22px;
+  background: #1f1a14;
+  color: #f7f2eb;
+  font-family: 'SF Mono', 'Monaco', 'Cascadia Mono', monospace;
+  font-size: 0.84rem;
+  margin: 0;
+  min-height: 14rem;
+  overflow: auto;
+  padding: 1rem;
+  white-space: pre-wrap;
+}
+
+#bundle-badge[data-state='bad'] {
+  color: #8d2c1f;
+}
+
+@media (max-width: 960px) {
+  .shell {
+    padding: 1rem;
+  }
+
+  .hero,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}
