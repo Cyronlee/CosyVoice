@@ -46,10 +46,12 @@ const wrapHandler = <T>(handler: () => Promise<T>): (() => Promise<RuntimeRespon
 
 ipcMain.handle('runtime:get-state', wrapHandler(() => runtimeManager.getState()));
 ipcMain.handle('runtime:choose-model-dir', wrapHandler(() => runtimeManager.chooseModelDir()));
-ipcMain.handle('runtime:choose-prompt-wav', wrapHandler(() => runtimeManager.choosePromptWav()));
+ipcMain.handle('runtime:choose-audio-file', (_event, kind) => {
+  return wrapHandler(() => runtimeManager.chooseAudioFile(kind))();
+});
 ipcMain.handle('runtime:ping', wrapHandler(() => runtimeManager.ping()));
-ipcMain.handle('runtime:infer-zero-shot', (_event, input) => {
-  return wrapHandler(() => runtimeManager.inferZeroShot(input))();
+ipcMain.handle('runtime:run-inference', (_event, input) => {
+  return wrapHandler(() => runtimeManager.runInference(input))();
 });
 ipcMain.handle('runtime:show-item-in-folder', (_event, targetPath) => {
   return wrapHandler(async (): Promise<null> => {

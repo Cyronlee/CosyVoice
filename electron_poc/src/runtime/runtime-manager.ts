@@ -6,8 +6,9 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 import type {
-  InferZeroShotInput,
-  InferZeroShotResult,
+  AudioFileKind,
+  InferenceInput,
+  InferenceResult,
   PingResult,
   RuntimeBundleState,
   RuntimeErrorShape,
@@ -16,6 +17,8 @@ import type {
 } from './types';
 
 const READY_FILE_NAME = '.runtime-ready.json';
+const WORKSPACE_DEFAULT_PROMPT_WAV =
+  '/Users/siyuan.li/Workspace/github/CosyVoice/asset/zero_shot_prompt.wav';
 
 interface RuntimeIpcError extends Error {
   code: string;
@@ -88,12 +91,12 @@ export class RuntimeManager {
     return result.filePaths[0];
   }
 
-  async choosePromptWav(): Promise<string | null> {
+  async chooseAudioFile(kind: AudioFileKind): Promise<string | null> {
     const result = await dialog.showOpenDialog({
-      buttonLabel: 'Select prompt wav',
+      buttonLabel: kind === 'source' ? 'Select source wav' : 'Select prompt wav',
       filters: [{ extensions: ['wav'], name: 'WAV Audio' }],
       properties: ['openFile'],
-      title: 'Choose prompt wav override',
+      title: kind === 'source' ? 'Choose source wav' : 'Choose prompt wav override',
     });
     if (result.canceled || result.filePaths.length === 0) {
       return null;
@@ -112,7 +115,7 @@ export class RuntimeManager {
     };
   }
 
-  async inferZeroShot(input: InferZeroShotInput): Promise<InferZeroShotResult> {
+  async runInference(input: InferenceInput): Promise<InferenceResult> {
     const normalizedModelDir = this.normalizeRequiredPath(
       input.modelDir,
       'MODEL_DIR_REQUIRED',
@@ -122,25 +125,9 @@ export class RuntimeManager {
     await this.ensureModelLoaded(normalizedModelDir);
 
     const runtimeRoot = await this.ensureRuntimeUnpacked();
-    const promptWav = input.promptWav?.trim()
-      ? path.resolve(input.promptWav)
-      : path.join(runtimeRoot, 'repo', 'asset', 'zero_shot_prompt.wav');
-
-    if (!existsSync(promptWav)) {
-      throw createRuntimeError(
-        'PROMPT_WAV_NOT_FOUND',
-        'Prompt WAV was not found.',
-        { promptWav },
-      );
-    }
-
     const outputPath = await this.allocateOutputPath();
-    const response = (await this.sendWorkerRequest('infer_zero_shot', {
-      output_path: outputPath,
-      prompt_text: input.promptText,
-      prompt_wav: promptWav,
-      text: input.text,
-    })) as {
+    const request = this.buildInferenceRequest(input, runtimeRoot, outputPath);
+    const response = (await this.sendWorkerRequest(request.method, request.params, 1_800_000)) as {
       duration_seconds: number;
       infer_seconds: number;
       output_files: string[];
@@ -152,6 +139,7 @@ export class RuntimeManager {
     return {
       durationSeconds: response.duration_seconds,
       inferSeconds: response.infer_seconds,
+      mode: input.mode,
       outputFiles: response.output_files,
       outputPath: response.output_path,
       sampleRate: response.sample_rate,
@@ -200,6 +188,7 @@ export class RuntimeManager {
       : null;
 
     return {
+      defaultPromptWav: this.resolveDefaultPromptWav(bundle, runtimeRoot),
       logPath: path.join(userDataDir, 'logs', 'cosyvoice-runtime-worker.log'),
       outputDir: path.join(userDataDir, 'outputs'),
       runtimeRoot,
@@ -267,6 +256,61 @@ export class RuntimeManager {
 
     await this.sendWorkerRequest('load_model', { model_dir: modelDir }, 1_800_000);
     this.currentModelDir = modelDir;
+  }
+
+  private buildInferenceRequest(
+    input: InferenceInput,
+    runtimeRoot: string,
+    outputPath: string,
+  ): { method: string; params: Record<string, unknown> } {
+    const promptWav = this.resolvePromptWavPath(runtimeRoot, input.promptWav);
+
+    switch (input.mode) {
+      case 'zero_shot':
+        return {
+          method: 'infer_zero_shot',
+          params: {
+            output_path: outputPath,
+            prompt_text: input.promptText,
+            prompt_wav: promptWav,
+            text: input.text,
+          },
+        };
+      case 'cross_lingual':
+        return {
+          method: 'infer_cross_lingual',
+          params: {
+            output_path: outputPath,
+            prompt_wav: promptWav,
+            text: input.text,
+          },
+        };
+      case 'instruct2':
+        return {
+          method: 'infer_instruct2',
+          params: {
+            instruct_text: input.instructText,
+            output_path: outputPath,
+            prompt_wav: promptWav,
+            text: input.text,
+          },
+        };
+      case 'vc':
+        return {
+          method: 'infer_vc',
+          params: {
+            output_path: outputPath,
+            prompt_wav: promptWav,
+            source_wav: this.normalizeRequiredPath(
+              input.sourceWav,
+              'SOURCE_WAV_REQUIRED',
+              'Source WAV is required for voice conversion.',
+            ),
+          },
+        };
+      default:
+        return assertNever(input);
+    }
   }
 
   private async ensureRuntimeUnpacked(): Promise<string> {
@@ -471,6 +515,39 @@ export class RuntimeManager {
 
     const candidate = path.resolve(app.getAppPath(), '..');
     return existsSync(path.join(candidate, 'desktop_runtime')) ? candidate : null;
+  }
+
+  private resolvePromptWavPath(runtimeRoot: string, overridePath?: string | null): string {
+    const promptWav = overridePath?.trim()
+      ? path.resolve(overridePath)
+      : this.resolveDefaultPromptWav(this.inspectBundle(), runtimeRoot);
+
+    if (!promptWav || !existsSync(promptWav)) {
+      throw createRuntimeError(
+        'PROMPT_WAV_NOT_FOUND',
+        'Prompt WAV was not found.',
+        { promptWav },
+      );
+    }
+
+    return promptWav;
+  }
+
+  private resolveDefaultPromptWav(
+    bundle: RuntimeBundleState,
+    runtimeRootOverride?: string | null,
+  ): string | null {
+    if (existsSync(WORKSPACE_DEFAULT_PROMPT_WAV)) {
+      return WORKSPACE_DEFAULT_PROMPT_WAV;
+    }
+
+    const runtimeRoot = runtimeRootOverride ?? this.buildPaths(bundle).runtimeRoot;
+    if (!runtimeRoot) {
+      return null;
+    }
+
+    const bundledPrompt = path.join(runtimeRoot, 'repo', 'asset', 'zero_shot_prompt.wav');
+    return existsSync(bundledPrompt) ? bundledPrompt : null;
   }
 
   private resolveRepoRootOrThrow(): string {
@@ -716,6 +793,10 @@ function serializeRuntimeError(error: unknown): RuntimeErrorShape {
 
 function stripArchiveExtension(fileName: string): string {
   return fileName.replace(/\.tar\.gz$/i, '');
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unhandled inference input: ${JSON.stringify(value)}`);
 }
 
 export { serializeRuntimeError };
