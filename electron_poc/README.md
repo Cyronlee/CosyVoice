@@ -1,35 +1,74 @@
-# CosyVoice Electron Packaging PoC
+# CosyVoice Electron Local Infer Workbench
 
-这个目录提供 `desktop_runtime/specs/002-electron-packaging/spec.md` 对应的最小 Electron Forge PoC。
+这个目录现在不再只是 `infer_zero_shot` 打包 PoC，而是一个对齐
+[run_local_infer.py](/Users/siyuan.li/Workspace/github/CosyVoice/run_local_infer.py) 与
+[RUN_LOCAL_INFER_USAGE.md](/Users/siyuan.li/Workspace/github/CosyVoice/RUN_LOCAL_INFER_USAGE.md)
+功能面的 Electron 本地推理工作台。
 
-目标：
+当前范围：
 
-- 在 Electron 主进程内定位 runtime bundle
-- 在首次使用时将 bundle 解包到 `userData`
-- 以子进程方式启动 `run_worker`
-- 通过 stdio JSON Line 协议发送 `ping` 与 `infer_zero_shot`
-- 在打包产物里验证 runtime bundle 是否进入 `resources/cosyvoice-runtime/`
+- 仅支持 `CosyVoice3`
+- Electron 前端与 `desktop_runtime` worker 协议一起扩展
+- 支持文档中的完整参数面与模式切换
+- DevTools 控制台可实时看到后端日志
 
-## 初始化方式
+## 当前支持的模式
 
-本 PoC 通过 Electron Forge 初始化：
+- `sft`
+- `zero_shot`
+- `cross_lingual`
+- `instruct`
+- `vc`
+- `instruct2`
 
-```bash
-npx create-electron-app@latest electron_poc --template=vite-typescript --skip-git
-```
+说明：
 
-## 目录说明
+- `instruct` 模式在 UI 中保留，但会按照文档与脚本语义，在 `CosyVoice3` 下返回明确报错
+- 其余模式按 `CosyVoice3` 路径执行
 
-- `src/main.ts`
-  Electron 主进程入口，注册 IPC，并创建主窗口。
-- `src/runtime/runtime-manager.ts`
-  运行时 bundle 定位、解包、worker 生命周期管理、日志与输出目录策略。
-- `src/preload.ts`
-  将安全的 IPC API 暴露给渲染进程。
-- `src/renderer.ts`
-  极简页面，触发 `ping`、`infer_zero_shot`、模型目录选择和输出定位。
-- `forge.config.ts`
-  Forge 配置。打包前会把最新 runtime bundle 复制到 `.runtime-resources/cosyvoice-runtime/`，再通过 `extraResource` 打进应用资源目录。
+## 当前支持的参数能力
+
+- `spk-id`
+- `zero-shot-spk-id`
+- `register-zero-shot-spk`
+- `speed`
+- `stream`
+- `text_frontend` / `no-text-frontend`
+- `list-speakers`
+- 各模式对应的 `prompt_text` / `prompt_wav` / `source_wav`
+- `CosyVoice3` 下 `<|endofprompt|>` 的显式校验
+
+## 前端行为
+
+Electron UI 现在会：
+
+- 显示 6 个模式切换按钮
+- 按模式动态显示所需字段
+- 为每个模式放入与文档一致的示例 placeholder
+- 支持列出 `spk2info.pt` 中的 speaker id，并填充到输入候选项
+- 在 `zero_shot` 模式下注册新的 zero-shot speaker，并在成功后刷新 speaker 列表
+- 在诊断面板里展示：
+  - 当前 runtime state
+  - 最近一次结果
+  - 后端实时日志
+
+## 后端日志监看
+
+为了便于调试，主进程会把以下日志桥接到渲染进程：
+
+- runtime 解包与 worker 生命周期日志
+- worker stderr 输出
+- 发给 worker 的 JSON Line 请求
+- worker 返回的 JSON Line 响应
+- `tar` / `conda-unpack` 等命令的输出
+
+查看方式：
+
+1. 启动应用
+2. 打开 Electron DevTools
+3. 在 Console 中查看带有 `runtime:*` 前缀的日志
+
+日志也会同步显示在应用内的 `Diagnostics` 面板中。
 
 ## 运行前准备
 
@@ -55,14 +94,13 @@ PATH="/Users/siyuan.li/miniconda3/envs/desktop-runtime-test/bin:$PATH" \
 
 ```bash
 cd /Users/siyuan.li/Workspace/github/CosyVoice/electron_poc
+npm install
 npm start
 ```
 
-开发态下，PoC 会从以下目录寻找最新 bundle：
+开发态下，应用会从以下目录寻找最新 bundle：
 
 - `/Users/siyuan.li/Workspace/github/CosyVoice/desktop_runtime/dist/`
-
-如果 bundle 不存在，界面会保留结构化错误，并提示先运行 `pack_runtime.sh`。
 
 ## 打包
 
@@ -77,42 +115,21 @@ npm run package
 2. 复制到 `electron_poc/.runtime-resources/cosyvoice-runtime/`
 3. 通过 `packagerConfig.extraResource` 将其写入应用资源目录
 
-打包后的 bundle 目标位置：
-
-- `resources/cosyvoice-runtime/cosyvoice-desktop-runtime-<platform>-<timestamp>.tar.gz`
-
 ## 运行时布局
-
-PoC 当前使用以下布局：
 
 - Bundle：
   - 开发态：`desktop_runtime/dist/*.tar.gz`
   - 打包态：`process.resourcesPath/cosyvoice-runtime/*.tar.gz`
 - 解包目录：
   - `app.getPath('userData')/cosyvoice-runtime/<bundle-stem>/`
-- 生成的 wrapper：
-  - `<runtime-root>/bin/run_worker`
-  - `<runtime-root>/bin/run_once`
-  - `<runtime-root>/bin/healthcheck`
 - 输出目录：
   - `app.getPath('userData')/outputs/`
-- worker 日志：
+- worker 日志文件：
   - `app.getPath('userData')/logs/cosyvoice-runtime-worker.log`
 
-## 协议说明
+## 仍未处理的范围
 
-当前主进程通过 stdio 与 Python worker 通信，协议复用 `desktop_runtime` 现有 JSON Line 格式：
-
-- `ping`
-- `load_model`
-- `infer_zero_shot`
-- `shutdown`
-
-渲染进程不直接接触 Python 进程，只通过 preload 暴露的 IPC API 调用主进程。
-
-## 已知限制
-
-- 当前解包逻辑在 Electron 主进程中等价复刻了 `unpack_runtime.sh`，依赖系统 `tar`
-- 首个验证平台按当前开发平台执行，尚未扩展到 Windows
-- 模型目录仍然由外部选择，不随 Electron 应用一起分发
-- `wetext` 的首次资源获取问题仍然保留，尚未在本阶段清理
+- 不支持 `CosyVoice1` / `CosyVoice2`
+- 不把模型目录随 Electron 应用一起分发
+- 不处理 `wetext` 首次联网问题
+- 不处理正式产品化的界面设计与安装体验

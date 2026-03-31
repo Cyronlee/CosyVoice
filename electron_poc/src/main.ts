@@ -32,6 +32,8 @@ const createWindow = () => {
     );
   }
 
+  runtimeManager.attachWindow(mainWindow);
+
 };
 
 const wrapHandler = <T>(handler: () => Promise<T>): (() => Promise<RuntimeResponse<T>>) => {
@@ -48,6 +50,9 @@ ipcMain.handle('runtime:get-state', wrapHandler(() => runtimeManager.getState())
 ipcMain.handle('runtime:choose-model-dir', wrapHandler(() => runtimeManager.chooseModelDir()));
 ipcMain.handle('runtime:choose-audio-file', (_event, kind) => {
   return wrapHandler(() => runtimeManager.chooseAudioFile(kind))();
+});
+ipcMain.handle('runtime:list-speakers', (_event, modelDir) => {
+  return wrapHandler(() => runtimeManager.listSpeakers(modelDir))();
 });
 ipcMain.handle('runtime:ping', wrapHandler(() => runtimeManager.ping()));
 ipcMain.handle('runtime:run-inference', (_event, input) => {

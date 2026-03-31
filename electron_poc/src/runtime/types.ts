@@ -21,6 +21,7 @@ export interface RuntimePathsState {
 }
 
 export interface RuntimeWorkerState {
+  family: 'CosyVoice3' | null;
   modelDir: string | null;
   pid: number | null;
   running: boolean;
@@ -42,41 +43,87 @@ export interface PingResult {
   state: RuntimeState;
 }
 
+export interface ListSpeakersResult {
+  count: number;
+  speakers: string[];
+  state: RuntimeState;
+}
+
 export type AudioFileKind = 'prompt' | 'source';
 
-export type InferenceMode = 'cross_lingual' | 'instruct2' | 'vc' | 'zero_shot';
+export type RuntimeLogSource = 'command' | 'runtime' | 'worker';
+
+export interface RuntimeLogEntry {
+  message: string;
+  source: RuntimeLogSource;
+  stream: 'event' | 'stderr' | 'stdout';
+  timestamp: string;
+}
+
+export type InferenceMode =
+  | 'cross_lingual'
+  | 'instruct'
+  | 'instruct2'
+  | 'sft'
+  | 'vc'
+  | 'zero_shot';
 
 interface BaseInferenceInput {
   modelDir: string;
   mode: InferenceMode;
-  promptWav?: string | null;
+  speed: number;
+  stream: boolean;
+  textFrontend: boolean;
+}
+
+export interface SftInferenceInput extends BaseInferenceInput {
+  mode: 'sft';
+  spkId: string;
+  text: string;
 }
 
 export interface ZeroShotInferenceInput extends BaseInferenceInput {
   mode: 'zero_shot';
   promptText: string;
+  promptWav?: string | null;
+  registerZeroShotSpk?: string | null;
   text: string;
+  zeroShotSpkId?: string | null;
 }
 
 export interface CrossLingualInferenceInput extends BaseInferenceInput {
   mode: 'cross_lingual';
+  promptWav?: string | null;
+  text: string;
+  zeroShotSpkId?: string | null;
+}
+
+export interface InstructInferenceInput extends BaseInferenceInput {
+  mode: 'instruct';
+  promptText: string;
+  spkId: string;
   text: string;
 }
 
 export interface Instruct2InferenceInput extends BaseInferenceInput {
-  instructText: string;
   mode: 'instruct2';
+  promptText: string;
+  promptWav?: string | null;
   text: string;
+  zeroShotSpkId?: string | null;
 }
 
 export interface VoiceConversionInferenceInput extends BaseInferenceInput {
   mode: 'vc';
+  promptWav?: string | null;
   sourceWav: string;
 }
 
 export type InferenceInput =
   | CrossLingualInferenceInput
+  | InstructInferenceInput
   | Instruct2InferenceInput
+  | SftInferenceInput
   | VoiceConversionInferenceInput
   | ZeroShotInferenceInput;
 
@@ -100,6 +147,8 @@ export interface RuntimeApi {
   ) => Promise<RuntimeResponse<string | null>>;
   chooseModelDir: () => Promise<RuntimeResponse<string | null>>;
   getState: () => Promise<RuntimeResponse<RuntimeState>>;
+  listSpeakers: (modelDir: string) => Promise<RuntimeResponse<ListSpeakersResult>>;
+  onRuntimeLog: (listener: (entry: RuntimeLogEntry) => void) => () => void;
   ping: () => Promise<RuntimeResponse<PingResult>>;
   runInference: (
     input: InferenceInput,

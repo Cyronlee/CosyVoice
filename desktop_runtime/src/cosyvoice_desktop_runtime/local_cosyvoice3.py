@@ -92,6 +92,18 @@ class LocalCosyVoice3:
     def list_available_spks(self) -> List[str]:
         return list(self.frontend.spk2info.keys())
 
+    def add_zero_shot_spk(self, prompt_text: str, prompt_wav: str, zero_shot_spk_id: str) -> bool:
+        if zero_shot_spk_id == '':
+            raise ValueError('do not use empty zero_shot_spk_id')
+        model_input = self.frontend.frontend_zero_shot('', prompt_text, prompt_wav, self.sample_rate, '')
+        del model_input['text']
+        del model_input['text_len']
+        self.frontend.spk2info[zero_shot_spk_id] = model_input
+        return True
+
+    def save_spkinfo(self) -> None:
+        torch.save(self.frontend.spk2info, os.path.join(self.model_dir, 'spk2info.pt'))
+
     def _run_tts(self, model_input: Dict, stream: bool, speed: float) -> Iterable[Dict]:
         start_time = time.time()
         for model_output in self.model.tts(**model_input, stream=stream, speed=speed):
@@ -100,12 +112,44 @@ class LocalCosyVoice3:
             yield model_output
             start_time = time.time()
 
+    def _run_split_tts(
+        self,
+        tts_text: str,
+        frontend_builder,
+        *,
+        stream: bool,
+        speed: float,
+        text_frontend: bool,
+    ) -> Iterable[Dict]:
+        for text_item in self.frontend.text_normalize(tts_text, split=True, text_frontend=text_frontend):
+            model_input = frontend_builder(text_item)
+            logging.info('synthesis text %s', text_item)
+            yield from self._run_tts(model_input, stream=stream, speed=speed)
+
+    def inference_sft(
+        self,
+        tts_text: str,
+        spk_id: str,
+        *,
+        stream: bool = False,
+        speed: float = 1.0,
+        text_frontend: bool = True,
+    ) -> Iterable[Dict]:
+        yield from self._run_split_tts(
+            tts_text,
+            lambda text_item: self.frontend.frontend_sft(text_item, spk_id),
+            stream=stream,
+            speed=speed,
+            text_frontend=text_frontend,
+        )
+
     def inference_zero_shot(
         self,
         tts_text: str,
         prompt_text: str,
         prompt_wav: str,
         *,
+        zero_shot_spk_id: str = '',
         stream: bool = False,
         speed: float = 1.0,
         text_frontend: bool = True,
@@ -118,7 +162,13 @@ class LocalCosyVoice3:
                     text_item,
                     prompt_text,
                 )
-            model_input = self.frontend.frontend_zero_shot(text_item, prompt_text, prompt_wav, self.sample_rate, '')
+            model_input = self.frontend.frontend_zero_shot(
+                text_item,
+                prompt_text,
+                prompt_wav,
+                self.sample_rate,
+                zero_shot_spk_id,
+            )
             logging.info('synthesis text %s', text_item)
             yield from self._run_tts(model_input, stream=stream, speed=speed)
 
@@ -127,14 +177,37 @@ class LocalCosyVoice3:
         tts_text: str,
         prompt_wav: str,
         *,
+        zero_shot_spk_id: str = '',
         stream: bool = False,
         speed: float = 1.0,
         text_frontend: bool = True,
     ) -> Iterable[Dict]:
-        for text_item in self.frontend.text_normalize(tts_text, split=True, text_frontend=text_frontend):
-            model_input = self.frontend.frontend_cross_lingual(text_item, prompt_wav, self.sample_rate, '')
-            logging.info('synthesis text %s', text_item)
-            yield from self._run_tts(model_input, stream=stream, speed=speed)
+        yield from self._run_split_tts(
+            tts_text,
+            lambda text_item: self.frontend.frontend_cross_lingual(
+                text_item,
+                prompt_wav,
+                self.sample_rate,
+                zero_shot_spk_id,
+            ),
+            stream=stream,
+            speed=speed,
+            text_frontend=text_frontend,
+        )
+
+    def inference_instruct(
+        self,
+        tts_text: str,
+        spk_id: str,
+        instruct_text: str,
+        *,
+        stream: bool = False,
+        speed: float = 1.0,
+        text_frontend: bool = True,
+    ) -> Iterable[Dict]:
+        raise RuntimeError(
+            'mode=instruct is only implemented for CosyVoice 1.x models, but current model is CosyVoice3.'
+        )
 
     def inference_instruct2(
         self,
@@ -142,14 +215,24 @@ class LocalCosyVoice3:
         instruct_text: str,
         prompt_wav: str,
         *,
+        zero_shot_spk_id: str = '',
         stream: bool = False,
         speed: float = 1.0,
         text_frontend: bool = True,
     ) -> Iterable[Dict]:
-        for text_item in self.frontend.text_normalize(tts_text, split=True, text_frontend=text_frontend):
-            model_input = self.frontend.frontend_instruct2(text_item, instruct_text, prompt_wav, self.sample_rate, '')
-            logging.info('synthesis text %s', text_item)
-            yield from self._run_tts(model_input, stream=stream, speed=speed)
+        yield from self._run_split_tts(
+            tts_text,
+            lambda text_item: self.frontend.frontend_instruct2(
+                text_item,
+                instruct_text,
+                prompt_wav,
+                self.sample_rate,
+                zero_shot_spk_id,
+            ),
+            stream=stream,
+            speed=speed,
+            text_frontend=text_frontend,
+        )
 
     def inference_vc(
         self,

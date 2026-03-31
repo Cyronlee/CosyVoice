@@ -21,12 +21,18 @@ class JsonLineWorker:
             return {'id': request_id, 'ok': True, 'result': {'pong': True}}
         if method == 'status':
             return {'id': request_id, 'ok': True, 'result': self.runtime.status()}
+        if method == 'list_speakers':
+            return {'id': request_id, 'ok': True, 'result': self.runtime.list_speakers()}
         if method == 'load_model':
             return {'id': request_id, 'ok': True, 'result': self.runtime.load_model(params['model_dir'])}
+        if method == 'infer_sft':
+            return {'id': request_id, 'ok': True, 'result': self.runtime.infer_sft(**params)}
         if method == 'infer_zero_shot':
             return {'id': request_id, 'ok': True, 'result': self.runtime.infer_zero_shot(**params)}
         if method == 'infer_cross_lingual':
             return {'id': request_id, 'ok': True, 'result': self.runtime.infer_cross_lingual(**params)}
+        if method == 'infer_instruct':
+            return {'id': request_id, 'ok': True, 'result': self.runtime.infer_instruct(**params)}
         if method == 'infer_instruct2':
             return {'id': request_id, 'ok': True, 'result': self.runtime.infer_instruct2(**params)}
         if method == 'infer_vc':
